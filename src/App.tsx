@@ -91,12 +91,10 @@ export function App() {
 
   const totalRated = counts.love + counts.meh + counts.hate;
 
-  // Stage-locked tap: unrated -> stamp current step; same step -> unselect; other step -> no-op
+  // Tap: same step -> unselect; unrated or other step -> overwrite with current step (keeps note)
   const handleTapChocolate = (id: string) => {
     const existing = ratings[id];
-    if (!existing) {
-      setRatings((prev) => ({ ...prev, [id]: activeStep }));
-    } else if (existing === activeStep) {
+    if (existing === activeStep) {
       setRatings((prev) => {
         const copy = { ...prev };
         delete copy[id];
@@ -107,6 +105,8 @@ export function App() {
         delete copy[id];
         return copy;
       });
+    } else {
+      setRatings((prev) => ({ ...prev, [id]: activeStep }));
     }
   };
 

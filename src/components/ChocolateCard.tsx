@@ -18,7 +18,7 @@ export function ChocolateCard({
   onChangeNote,
 }: ChocolateCardProps) {
   const isCurrentStep = rating === activeStep;
-  const isLockedOtherStep = Boolean(rating && rating !== activeStep);
+  const isOtherStep = Boolean(rating && rating !== activeStep);
   const ratedMeta = rating ? RATING_META[rating] : null;
   const activeMeta = RATING_META[activeStep];
 
@@ -30,24 +30,21 @@ export function ChocolateCard({
       <button
         type="button"
         onClick={() => onTap(chocolate.id)}
-        disabled={isLockedOtherStep}
         aria-pressed={isCurrentStep}
         aria-label={
           isCurrentStep
             ? `${chocolate.name} ${activeMeta.emoji}. Tap to unselect.`
-            : isLockedOtherStep
-              ? `${chocolate.name} ${ratedMeta!.emoji}.`
+            : isOtherStep
+              ? `${chocolate.name} ${ratedMeta!.emoji}. Tap to change to ${activeMeta.emoji}.`
               : `${chocolate.name}. Tap to add ${activeMeta.emoji}.`
         }
-        className={`relative flex w-full flex-col items-center justify-between gap-2 p-2 text-center transition-none focus-visible:outline-[3px] focus-visible:outline-[#ffe500] focus-visible:outline-offset-2 sm:p-3 ${
-          isLockedOtherStep ? 'cursor-default opacity-85' : 'cursor-pointer'
-        }`}
+        className="relative flex w-full cursor-pointer flex-col items-center justify-between gap-2 p-2 text-center transition-none focus-visible:outline-[3px] focus-visible:outline-[#ffe500] focus-visible:outline-offset-2 sm:p-3"
         style={{
           border: rating ? '3px solid #0c0c0c' : '3px solid transparent',
           boxShadow: rating ? '4px 4px 0 0 #0c0c0c' : 'none',
           backgroundColor: isCurrentStep
             ? 'rgba(12, 12, 12, 0.22)'
-            : isLockedOtherStep
+            : isOtherStep
               ? 'rgba(12, 12, 12, 0.14)'
               : 'transparent',
         }}
@@ -59,9 +56,9 @@ export function ChocolateCard({
             alt={chocolate.name}
             loading="lazy"
             draggable={false}
-            className={`treat-shadow max-h-full max-w-full object-contain select-none ${
-              isLockedOtherStep ? '' : 'transition-transform duration-100 group-hover:scale-[1.05]'
-            } ${isCurrentStep ? 'scale-[1.03]' : ''}`}
+            className={`treat-shadow max-h-full max-w-full object-contain transition-transform duration-100 select-none group-hover:scale-[1.05] ${
+              isCurrentStep ? 'scale-[1.03]' : ''
+            }`}
           />
 
           {/* Bottom-right emoji stamp */}
@@ -88,7 +85,7 @@ export function ChocolateCard({
         </span>
 
         {/* Static note preview for treats picked in another step */}
-        {isLockedOtherStep && note.trim() && (
+        {isOtherStep && note.trim() && (
           <span className="max-w-full truncate border-[2px] border-[#0c0c0c] bg-[#ffe500] px-2 py-0.5 font-mono text-[0.66rem] font-bold italic text-[#0c0c0c]">
             “{note.trim()}”
           </span>
