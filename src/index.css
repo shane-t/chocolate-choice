@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0c0c0c;
+  --color-paper: #f4f1e8;
+  --color-white: #ffffff;
+  --color-neo-yellow: #ffe500;
+  --color-neo-red: #ff4d2d;
+  --color-neo-cyan: #00d3c1;
+  --color-neo-lavender: #b7a6ff;
+  --color-neo-green: #22e56b;
+  --color-neo-focus: #1f3bd8;
+
+  /* Exact sampled brand box backgrounds */
+  --color-brand-qs: #73216d;
+  --color-brand-roses: #2077bc;
+  --color-brand-heroes: #674898;
+  --color-brand-celebrations: #fe2e29;
+
+  --font-sans: 'Archivo', ui-sans-serif, Helvetica, 'Arial Black', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  * {
+    border-radius: 0px;
+  }
+}
+
+/* Neo-brutalist utility classes (mirrors CodeFronts twr-12 board) */
+.neo-panel {
+  border: 3px solid #0c0c0c;
+  box-shadow: 6px 6px 0 0 #0c0c0c;
+}
+
+.neo-card {
+  border: 3px solid #0c0c0c;
+  box-shadow: 4px 4px 0 0 #0c0c0c;
+}
+
+.neo-btn {
+  border: 3px solid #0c0c0c;
+  box-shadow: 5px 5px 0 0 #0c0c0c;
+  transition: none;
+  cursor: pointer;
+}
+
+.neo-btn:hover {
+  filter: brightness(1.03);
+}
+
+.neo-btn:active {
+  transform: translate(5px, 5px);
+  box-shadow: none;
+}
+
+.neo-btn:focus-visible {
+  outline: 3px solid #1f3bd8;
+  outline-offset: 3px;
+}
+
+.neo-btn-sm {
+  border: 3px solid #0c0c0c;
+  box-shadow: 3px 3px 0 0 #0c0c0c;
+  transition: none;
+  cursor: pointer;
+}
+
+.neo-btn-sm:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+
+.neo-btn-sm:focus-visible {
+  outline: 3px solid #1f3bd8;
+  outline-offset: 2px;
+}
+
+.treat-shadow {
+  filter: drop-shadow(0 6px 0 rgba(12, 12, 12, 0.35));
+}
+
+.pixel-snow {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Tiny crisp grid dots on paper background */
+.paper-grid {
+  background-color: #f4f1e8;
+  background-image: radial-gradient(#0c0c0c22 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+}
