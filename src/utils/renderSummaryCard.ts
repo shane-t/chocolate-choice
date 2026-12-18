@@ -33,16 +33,18 @@ function drawNeoBox(
   h: number,
   fill: string,
   shadow = 6,
-  border = 4
+  border = 4,
+  strokeColor = '#0c0c0c',
+  shadowColor = '#0c0c0c'
 ) {
   if (shadow > 0) {
-    ctx.fillStyle = '#0c0c0c';
+    ctx.fillStyle = shadowColor;
     ctx.fillRect(x + shadow, y + shadow, w, h);
   }
   ctx.fillStyle = fill;
   ctx.fillRect(x, y, w, h);
   ctx.lineWidth = border;
-  ctx.strokeStyle = '#0c0c0c';
+  ctx.strokeStyle = strokeColor;
   ctx.strokeRect(x + border / 2, y + border / 2, w - border, h - border);
 }
 
@@ -68,7 +70,6 @@ function wrapText(
   }
   if (line) lines.push(line);
   if (lines.length > maxLines) lines.length = maxLines;
-  // Truncate last line if still overflowing
   if (lines.length > 0) {
     const lastIdx = lines.length - 1;
     let last = lines[lastIdx];
@@ -82,9 +83,9 @@ function wrapText(
 
 export async function renderSummaryCard(
   ratings: Record<string, Rating>,
-  notes: Record<string, string>
+  notes: Record<string, string>,
+  theme: 'dark' | 'light' = 'dark'
 ): Promise<RenderedSummary> {
-  // Ensure webfonts are ready if available
   try {
     if (document.fonts && document.fonts.ready) {
       await Promise.race([
@@ -96,6 +97,13 @@ export async function renderSummaryCard(
     // ignore
   }
 
+  const isDark = theme === 'dark';
+  const bg = isDark ? '#0e0e0e' : '#f4f1e8';
+  const fg = isDark ? '#f4f1e8' : '#0c0c0c';
+  const dotColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(12,12,12,0.11)';
+  const outerBorder = isDark ? '#f4f1e8' : '#0c0c0c';
+  const outerShadow = isDark ? '#e5e1d8' : '#0c0c0c';
+
   const stats = computeSummaryStats(ratings, notes);
   const tiers = RATING_ORDER.map((r) => {
     const items = Object.entries(ratings)
@@ -105,7 +113,6 @@ export async function renderSummaryCard(
     return { rating: r, meta: RATING_META[r], items };
   }).filter((t) => t.items.length > 0);
 
-  // Preload images for all rated treats
   const imageMap = new Map<string, HTMLImageElement>();
   const allRated = tiers.flatMap((t) => t.items);
   await Promise.all(
@@ -123,15 +130,14 @@ export async function renderSummaryCard(
   const cardW = (INNER - gap) / cols;
   const cardH = 122;
 
-  // Calculate total canvas height dynamically
   let totalH = PAD;
   totalH += 134; // header
-  totalH += 168; // fav/least fav stat cards
+  totalH += 168; // box stat cards
   totalH += 190; // per-box breakdown bar panel
   totalH += 30;
 
   for (const tier of tiers) {
-    totalH += 68; // tier header badge
+    totalH += 68; // tier emoji badge
     const rows = Math.ceil(tier.items.length / cols);
     totalH += rows * cardH + Math.max(0, rows - 1) * gap;
     totalH += 42;
@@ -145,10 +151,10 @@ export async function renderSummaryCard(
   canvas.height = totalH;
   const ctx = canvas.getContext('2d')!;
 
-  // Background paper + subtle dots
-  ctx.fillStyle = '#f4f1e8';
+  // Background + subtle dot grid
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, totalH);
-  ctx.fillStyle = 'rgba(12, 12, 12, 0.11)';
+  ctx.fillStyle = dotColor;
   for (let gx = 12; gx < W; gx += 24) {
     for (let gy = 12; gy < totalH; gy += 24) {
       ctx.fillRect(gx, gy, 2, 2);
@@ -158,75 +164,73 @@ export async function renderSummaryCard(
   let y = PAD;
 
   // Header
-  ctx.fillStyle = '#0c0c0c';
+  ctx.fillStyle = fg;
   ctx.font = '700 20px "JetBrains Mono", monospace';
   ctx.fillText('QUALITY STREET · ROSES · HEROES · CELEBRATIONS', PAD, y + 22);
 
   ctx.font = '900 72px "Archivo", Helvetica, Arial, sans-serif';
   ctx.fillText('CHOCOLATE CHOICES', PAD, y + 92);
 
-  ctx.font = '700 20px "JetBrains Mono", monospace';
-  ctx.fillStyle = '#0c0c0c';
+  ctx.font = '700 22px "JetBrains Mono", monospace';
   ctx.fillText(
-    `${stats.totalRated} RATED  ·  ${stats.loveCount} LOVE  ·  ${stats.mehCount} MEH  ·  ${stats.hateCount} NOPE`,
+    `${stats.totalRated} RATED  ·  ${stats.loveCount} 😍  ·  ${stats.mehCount} 🫤  ·  ${stats.hateCount} 🤢`,
     PAD,
     y + 122
   );
   y += 134;
 
-  // Favourite & Least Favourite Box stat cards
+  // Top & bottom box stat cards
   const halfW = (INNER - gap) / 2;
-  drawNeoBox(ctx, PAD, y + 10, halfW, 132, '#22e56b', 6, 4);
+  drawNeoBox(ctx, PAD, y + 10, halfW, 132, '#22e56b', 6, 4, outerBorder, outerShadow);
   ctx.fillStyle = '#0c0c0c';
   ctx.font = '700 18px "JetBrains Mono", monospace';
-  ctx.fillText('FAVOURITE BOX', PAD + 22, y + 44);
+  ctx.fillText('TOP BOX', PAD + 22, y + 44);
   ctx.font = '900 40px "Archivo", Helvetica, Arial, sans-serif';
   ctx.fillText(
     stats.favouriteBox ? stats.favouriteBox.collection.name.toUpperCase() : '—',
     PAD + 22,
     y + 92
   );
-  ctx.font = '700 17px "JetBrains Mono", monospace';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
   ctx.fillText(
     stats.favouriteBox
-      ? `SCORE ${stats.favouriteBox.netScore >= 0 ? '+' : ''}${stats.favouriteBox.netScore} · ${stats.favouriteBox.loveCount} LOVE`
-      : 'RATE CHOCOLATES',
+      ? `${stats.favouriteBox.netScore >= 0 ? '+' : ''}${stats.favouriteBox.netScore} · ${stats.favouriteBox.loveCount} 😍`
+      : '—',
     PAD + 22,
     y + 122
   );
 
   const rx = PAD + halfW + gap;
-  drawNeoBox(ctx, rx, y + 10, halfW, 132, '#ff4d2d', 6, 4);
+  drawNeoBox(ctx, rx, y + 10, halfW, 132, '#ff4d2d', 6, 4, outerBorder, outerShadow);
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 18px "JetBrains Mono", monospace';
-  ctx.fillText('LEAST FAVOURITE BOX', rx + 22, y + 44);
+  ctx.fillText('BOTTOM BOX', rx + 22, y + 44);
   ctx.font = '900 40px "Archivo", Helvetica, Arial, sans-serif';
   ctx.fillText(
     stats.leastFavouriteBox ? stats.leastFavouriteBox.collection.name.toUpperCase() : '—',
     rx + 22,
     y + 92
   );
-  ctx.font = '700 17px "JetBrains Mono", monospace';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
   ctx.fillText(
     stats.leastFavouriteBox
-      ? `SCORE ${stats.leastFavouriteBox.netScore >= 0 ? '+' : ''}${stats.leastFavouriteBox.netScore} · ${stats.leastFavouriteBox.hateCount} NOPE`
-      : 'RATE 2+ BOXES',
+      ? `${stats.leastFavouriteBox.netScore >= 0 ? '+' : ''}${stats.leastFavouriteBox.netScore} · ${stats.leastFavouriteBox.hateCount} 🤢`
+      : '—',
     rx + 22,
     y + 122
   );
   y += 168;
 
   // Per-box breakdown panel
-  drawNeoBox(ctx, PAD, y, INNER, 174, '#ffffff', 6, 4);
+  drawNeoBox(ctx, PAD, y, INNER, 174, '#ffffff', 6, 4, outerBorder, outerShadow);
   ctx.fillStyle = '#0c0c0c';
   ctx.font = '700 16px "JetBrains Mono", monospace';
-  ctx.fillText('BOX SCORE BREAKDOWN', PAD + 22, y + 32);
+  ctx.fillText('BOX SCORES', PAD + 22, y + 32);
 
   let by = y + 52;
   const barX = PAD + 235;
   const barW = INNER - 380;
   for (const b of stats.boxes) {
-    // Brand swatch
     ctx.fillStyle = b.collection.bgColor;
     ctx.fillRect(PAD + 22, by, 18, 18);
     ctx.lineWidth = 2;
@@ -237,7 +241,6 @@ export async function renderSummaryCard(
     ctx.font = '900 18px "Archivo", Helvetica, Arial, sans-serif';
     ctx.fillText(b.collection.shortName.toUpperCase(), PAD + 48, by + 15);
 
-    // Segmented bar
     ctx.fillStyle = '#f4f1e8';
     ctx.fillRect(barX, by, barW, 18);
     const denom = Math.max(1, b.totalChocolates);
@@ -274,17 +277,12 @@ export async function renderSummaryCard(
   }
   y += 190 + 30;
 
-  // Tier sections
+  // Tier sections — pure emoji + count
   for (const tier of tiers) {
-    // Tier header badge
-    drawNeoBox(ctx, PAD, y, 360, 50, tier.meta.bgColor, 4, 4);
+    drawNeoBox(ctx, PAD, y, 130, 50, tier.meta.bgColor, 4, 4, outerBorder, outerShadow);
     ctx.fillStyle = tier.meta.textColor;
-    ctx.font = '900 24px "Archivo", Helvetica, Arial, sans-serif';
-    ctx.fillText(
-      `${tier.meta.emoji}  ${tier.meta.label.toUpperCase()} (${tier.items.length})`,
-      PAD + 18,
-      y + 34
-    );
+    ctx.font = '900 28px "Archivo", Helvetica, Arial, sans-serif';
+    ctx.fillText(`${tier.meta.emoji}  ${tier.items.length}`, PAD + 22, y + 36);
     y += 68;
 
     tier.items.forEach((ch, idx) => {
@@ -295,9 +293,8 @@ export async function renderSummaryCard(
       const col = COLLECTION_BY_ID[ch.collectionId];
       const note = (notes[ch.id] || '').trim();
 
-      drawNeoBox(ctx, cx, cy, cardW, cardH, '#ffffff', 4, 3);
+      drawNeoBox(ctx, cx, cy, cardW, cardH, '#ffffff', 4, 3, outerBorder, outerShadow);
 
-      // Brand-colored mini tile for transparent PNG
       const tileSize = 94;
       const tx = cx + 14;
       const ty = cy + 14;
@@ -316,7 +313,6 @@ export async function renderSummaryCard(
         ctx.drawImage(img, tx + (tileSize - dw) / 2, ty + (tileSize - dh) / 2, dw, dh);
       }
 
-      // Text info
       const textX = tx + tileSize + 16;
       const textMaxW = cardW - tileSize - 44;
       ctx.fillStyle = '#0c0c0c';
@@ -324,7 +320,6 @@ export async function renderSummaryCard(
       const nameLines = wrapText(ctx, ch.name, textMaxW, 1);
       ctx.fillText(nameLines[0] || ch.name, textX, cy + 40);
 
-      // Brand pill
       ctx.font = '700 13px "JetBrains Mono", monospace';
       const bLabel = col.shortName.toUpperCase();
       const bWidth = ctx.measureText(bLabel).width + 12;
@@ -351,10 +346,10 @@ export async function renderSummaryCard(
   }
 
   // Footer
-  ctx.fillStyle = '#0c0c0c';
+  ctx.fillStyle = fg;
   ctx.fillRect(PAD, y, INNER, 3);
   ctx.font = '700 16px "JetBrains Mono", monospace';
-  ctx.fillText('MAKE YOUR OWN AT SHANE-T.GITHUB.IO/CHOCOLATE-CHOICE', PAD, y + 36);
+  ctx.fillText('SHANE-T.GITHUB.IO/CHOCOLATE-CHOICE', PAD, y + 36);
   ctx.textAlign = 'right';
   ctx.fillText('😍 +2  ·  🫤 0  ·  🤢 -2', PAD + INNER, y + 36);
   ctx.textAlign = 'left';
@@ -364,7 +359,6 @@ export async function renderSummaryCard(
     canvas.toBlob((b) => resolve(b), 'image/png')
   );
 
-  // Miniature preview thumbnail for inside the "Download image" button
   const thumbW = 64;
   const thumbH = Math.min(92, Math.max(56, Math.round((totalH / W) * thumbW)));
   const thumbCanvas = document.createElement('canvas');

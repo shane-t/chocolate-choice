@@ -13,6 +13,7 @@ import {
 import { readSharedChoicesFromUrl } from './utils/shareCodec';
 
 const DRAFT_KEY = 'chocolate-choice-draft-v1';
+const THEME_KEY = 'chocolate-choice-theme-v1';
 
 interface DraftData {
   ratings: Record<string, Rating>;
@@ -33,6 +34,16 @@ function loadDraft(): DraftData {
   }
 }
 
+function loadTheme(): 'dark' | 'light' {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore
+  }
+  return 'dark';
+}
+
 export function App() {
   const initialShared = useMemo(() => readSharedChoicesFromUrl(), []);
 
@@ -41,7 +52,6 @@ export function App() {
     initialShared.hadParam ? 'summary' : 'rate'
   );
   const [activeStep, setActiveStep] = useState<Rating>('love');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const [ratings, setRatings] = useState<Record<string, Rating>>(() =>
     initialShared.hadParam ? initialShared.state.ratings : loadDraft().ratings
@@ -50,16 +60,24 @@ export function App() {
     initialShared.hadParam ? initialShared.state.notes : loadDraft().notes
   );
 
-  // Pixel snow auto-on during December, toggleable anytime
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => loadTheme());
   const [snowEnabled, setSnowEnabled] = useState<boolean>(() => isDecemberNow());
 
-  // Persist draft when not viewing a shared URL
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
   useEffect(() => {
     if (isSharedView) return;
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ ratings, notes }));
     } catch {
-      // ignore storage quota / privacy mode errors
+      // ignore
     }
   }, [ratings, notes, isSharedView]);
 
@@ -73,42 +91,38 @@ export function App() {
 
   const totalRated = counts.love + counts.meh + counts.hate;
 
+  // Stage-locked tap: unrated -> stamp current step; same step -> unselect; other step -> no-op
   const handleTapChocolate = (id: string) => {
     const existing = ratings[id];
     if (!existing) {
-      // Unrated: stamp current step's emoji and open inline yellow note input
       setRatings((prev) => ({ ...prev, [id]: activeStep }));
-      setExpandedId(id);
-    } else {
-      // Already rated: toggle inline quick-switcher & note editor
-      setExpandedId((prev) => (prev === id ? null : id));
+    } else if (existing === activeStep) {
+      setRatings((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+      setNotes((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
     }
-  };
-
-  const handleSetRating = (id: string, nextRating: Rating) => {
-    setRatings((prev) => ({ ...prev, [id]: nextRating }));
-  };
-
-  const handleClearRating = (id: string) => {
-    setRatings((prev) => {
-      const copy = { ...prev };
-      delete copy[id];
-      return copy;
-    });
-    setNotes((prev) => {
-      const copy = { ...prev };
-      delete copy[id];
-      return copy;
-    });
-    if (expandedId === id) setExpandedId(null);
   };
 
   const handleChangeNote = (id: string, value: string) => {
     setNotes((prev) => ({ ...prev, [id]: value }));
   };
 
+  const handleBackStep = () => {
+    if (activeStep === 'hate') {
+      setActiveStep('meh');
+    } else if (activeStep === 'meh') {
+      setActiveStep('love');
+    }
+  };
+
   const handleNextStep = () => {
-    setExpandedId(null);
     if (activeStep === 'love') {
       setActiveStep('meh');
     } else if (activeStep === 'meh') {
@@ -119,24 +133,17 @@ export function App() {
     }
   };
 
-  const handleSelectStep = (step: Rating) => {
-    setActiveStep(step);
-    setExpandedId(null);
-  };
-
   const handleReset = () => {
     if (totalRated > 0 && !window.confirm('Clear all your chocolate picks and notes?')) {
       return;
     }
     setRatings({});
     setNotes({});
-    setExpandedId(null);
     setActiveStep('love');
     setView('rate');
   };
 
   const handleCreateOwn = () => {
-    // Strip ?c= from URL so the user starts fresh (or restores their own draft)
     const url = new URL(window.location.href);
     url.searchParams.delete('c');
     url.hash = '';
@@ -148,88 +155,90 @@ export function App() {
     setIsSharedView(false);
     setActiveStep('love');
     setView('rate');
-    setExpandedId(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const activeMeta = RATING_META[activeStep];
-
-  return (
-    <div className="paper-grid relative min-h-svh text-[#0c0c0c]">
-      <PixelSnow enabled={snowEnabled} />
-
-      {/* Top masthead bar */}
-      <header className="relative z-20 mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-3 pt-4 pb-2 sm:px-5 sm:pt-5">
-        <div className="min-w-0">
-          <p className="font-mono text-[0.68rem] font-bold tracking-[0.14em] uppercase text-[#0c0c0c]">
-            Quality Street · Roses · Heroes · Celebrations
-          </p>
-          <h1 className="mt-0.5 text-2xl font-black leading-[0.95] tracking-[-0.04em] uppercase sm:text-4xl">
-            Chocolate Choices
-          </h1>
-        </div>
-
+  const footerBox = (
+    <footer className="relative z-10 mx-auto w-full max-w-5xl px-3 pt-2 pb-10 sm:px-5">
+      <div
+        className="flex flex-wrap items-center justify-center gap-2 border-[2px] px-3 py-2.5 sm:justify-between"
+        style={{
+          borderColor: theme === 'dark' ? 'rgba(244,241,232,0.28)' : 'rgba(12,12,12,0.25)',
+          backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(12,12,12,0.03)',
+        }}
+      >
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            aria-pressed={theme === 'dark'}
+            className="cursor-pointer border-[2px] px-2.5 py-1 font-mono text-[0.7rem] font-bold tracking-[0.06em] uppercase"
+            style={{
+              borderColor: theme === 'dark' ? '#f4f1e8' : '#0c0c0c',
+              backgroundColor: theme === 'dark' ? '#1e1e1e' : '#ffffff',
+              color: theme === 'dark' ? '#f4f1e8' : '#0c0c0c',
+            }}
+          >
+            {theme === 'dark' ? '🌙 Dark' : '☀ Light'}
+          </button>
+
           <button
             type="button"
             onClick={() => setSnowEnabled((s) => !s)}
             aria-pressed={snowEnabled}
-            className="neo-btn-sm flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[0.72rem] font-bold tracking-[0.06em] uppercase"
+            className="cursor-pointer border-[2px] px-2.5 py-1 font-mono text-[0.7rem] font-bold tracking-[0.06em] uppercase"
             style={{
-              backgroundColor: snowEnabled ? '#00d3c1' : '#ffffff',
-              color: '#0c0c0c',
+              borderColor: theme === 'dark' ? '#f4f1e8' : '#0c0c0c',
+              backgroundColor: snowEnabled ? '#00d3c1' : theme === 'dark' ? '#1e1e1e' : '#ffffff',
+              color: snowEnabled ? '#0c0c0c' : theme === 'dark' ? '#f4f1e8' : '#0c0c0c',
             }}
           >
-            <span aria-hidden="true">❄</span>
-            <span>Snow {snowEnabled ? 'ON' : 'OFF'}</span>
+            ❄ Snow {snowEnabled ? 'ON' : 'OFF'}
           </button>
-
-          {!isSharedView && view === 'rate' && totalRated > 0 && (
-            <button
-              type="button"
-              onClick={handleReset}
-              className="neo-btn-sm bg-white px-2.5 py-1.5 font-mono text-[0.72rem] font-bold tracking-[0.06em] uppercase text-[#0c0c0c]"
-            >
-              Reset
-            </button>
-          )}
         </div>
+
+        {!isSharedView && view === 'rate' && totalRated > 0 && (
+          <button
+            type="button"
+            onClick={handleReset}
+            className="cursor-pointer border-[2px] px-2.5 py-1 font-mono text-[0.7rem] font-bold tracking-[0.06em] uppercase"
+            style={{
+              borderColor: theme === 'dark' ? 'rgba(244,241,232,0.5)' : 'rgba(12,12,12,0.5)',
+              color: theme === 'dark' ? '#f4f1e8' : '#0c0c0c',
+            }}
+          >
+            Reset
+          </button>
+        )}
+      </div>
+    </footer>
+  );
+
+  return (
+    <div className="paper-grid relative min-h-svh">
+      <PixelSnow enabled={snowEnabled} />
+
+      {/* Clean minimal masthead */}
+      <header className="relative z-20 mx-auto max-w-5xl px-3 pt-4 pb-1 sm:px-5 sm:pt-5">
+        <p className="font-mono text-[0.66rem] font-bold tracking-[0.14em] uppercase opacity-75">
+          Quality Street · Roses · Heroes · Celebrations
+        </p>
+        <h1 className="mt-0.5 text-2xl font-black leading-[0.95] tracking-[-0.04em] uppercase sm:text-4xl">
+          Chocolate Choices
+        </h1>
       </header>
 
       {view === 'rate' ? (
-        <main className="relative z-10 pb-24">
+        <main className="relative z-10 pb-8">
           <FloatingStepBar
             activeStep={activeStep}
-            onSelectStep={handleSelectStep}
             counts={counts}
+            onBack={handleBackStep}
             onNext={handleNextStep}
           />
 
-          {/* Compact how-to tags */}
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-3 pt-2 pb-3 sm:px-5">
-            <span className="border-[2px] border-[#0c0c0c] bg-[#0c0c0c] px-2 py-0.5 font-mono text-[0.68rem] font-bold uppercase tracking-[0.08em] text-white">
-              Tap to stamp {activeMeta.emoji}
-            </span>
-            <span className="border-[2px] border-[#0c0c0c] bg-[#ffe500] px-2 py-0.5 font-mono text-[0.68rem] font-bold uppercase tracking-[0.08em] text-[#0c0c0c]">
-              Tap again to switch / note
-            </span>
-            {totalRated > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setExpandedId(null);
-                  setView('summary');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="border-[2px] border-[#0c0c0c] bg-white px-2 py-0.5 font-mono text-[0.68rem] font-bold uppercase tracking-[0.08em] text-[#0c0c0c] underline decoration-2 underline-offset-2 cursor-pointer"
-              >
-                {totalRated} rated · jump to summary
-              </button>
-            )}
-          </div>
-
           {/* 4 brand-colored collection sections */}
-          <div className="mx-auto flex max-w-5xl flex-col gap-6 px-3 sm:gap-8 sm:px-5">
+          <div className="mx-auto mt-2 flex max-w-5xl flex-col gap-5 px-3 sm:mt-3 sm:gap-7 sm:px-5">
             {COLLECTIONS.map((collection) => {
               const items = getChocolatesByCollection(collection.id);
               const boxRated = items.filter((i) => Boolean(ratings[i.id])).length;
@@ -238,20 +247,19 @@ export function App() {
                 <section
                   key={collection.id}
                   aria-labelledby={`section-${collection.id}`}
-                  className="neo-panel p-4 sm:p-6"
+                  className="neo-panel p-3.5 sm:p-6"
                   style={{
                     backgroundColor: collection.bgColor,
                     color: collection.textColor,
                   }}
                 >
-                  {/* Section header */}
-                  <div className="mb-4 flex flex-wrap items-end justify-between gap-2 border-b-[3px] border-[#0c0c0c] pb-3 sm:mb-5">
+                  <div className="mb-3.5 flex items-end justify-between gap-2 border-b-[3px] border-[#0c0c0c] pb-2.5 sm:mb-5">
                     <div>
                       <p
-                        className="font-mono text-[0.7rem] font-bold tracking-[0.14em] uppercase"
+                        className="font-mono text-[0.68rem] font-bold tracking-[0.14em] uppercase"
                         style={{ color: collection.eyebrowColor }}
                       >
-                        {collection.maker} · {items.length} treats
+                        {collection.maker} · {items.length}
                       </p>
                       <h2
                         id={`section-${collection.id}`}
@@ -266,18 +274,18 @@ export function App() {
                     </div>
 
                     <span
-                      className="border-[3px] border-[#0c0c0c] px-2.5 py-1 font-mono text-xs font-bold tabular-nums shadow-[3px_3px_0_0_#0c0c0c]"
+                      className="border-[3px] border-[#0c0c0c] px-2 py-0.5 font-mono text-xs font-bold tabular-nums shadow-[3px_3px_0_0_#0c0c0c]"
                       style={{
                         backgroundColor: collection.accentColor,
                         color: collection.accentTextColor,
                       }}
                     >
-                      {boxRated}/{items.length} rated
+                      {boxRated}/{items.length}
                     </span>
                   </div>
 
-                  {/* Chocolates grid — transparent PNGs directly on brand color */}
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4">
+                  {/* Mobile-first 2-column grid, 3-col sm, 4-col md */}
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 md:grid-cols-4">
                     {items.map((chocolate) => (
                       <ChocolateCard
                         key={chocolate.id}
@@ -285,12 +293,8 @@ export function App() {
                         rating={ratings[chocolate.id]}
                         note={notes[chocolate.id] || ''}
                         activeStep={activeStep}
-                        isExpanded={expandedId === chocolate.id}
                         onTap={handleTapChocolate}
-                        onSetRating={handleSetRating}
-                        onClearRating={handleClearRating}
                         onChangeNote={handleChangeNote}
-                        onCloseEditor={() => setExpandedId(null)}
                       />
                     ))}
                   </div>
@@ -299,22 +303,22 @@ export function App() {
             })}
           </div>
 
-          {/* Bottom finish button */}
-          <div className="mx-auto mt-8 flex max-w-5xl justify-center px-3 sm:px-5">
+          {/* Bottom step button */}
+          <div className="mx-auto mt-7 mb-2 flex max-w-5xl justify-center px-3 sm:px-5">
             <button
               type="button"
               onClick={handleNextStep}
-              className="neo-btn px-7 py-4 text-base font-black tracking-[0.06em] uppercase text-[#0c0c0c] sm:text-lg"
+              className="neo-btn px-7 py-3.5 text-base font-black tracking-[0.06em] uppercase text-[#0c0c0c]"
               style={{
                 backgroundColor:
                   activeStep === 'hate' ? '#22e56b' : '#ffe500',
               }}
             >
               {activeStep === 'love'
-                ? `Done with ${RATING_META.love.emoji}? Next: ${RATING_META.meh.emoji} →`
+                ? `Next ${RATING_META.meh.emoji} →`
                 : activeStep === 'meh'
-                  ? `Done with ${RATING_META.meh.emoji}? Next: ${RATING_META.hate.emoji} →`
-                  : 'Finish & see summary →'}
+                  ? `Next ${RATING_META.hate.emoji} →`
+                  : 'Results →'}
             </button>
           </div>
 
@@ -325,6 +329,7 @@ export function App() {
           <SummaryView
             ratings={ratings}
             notes={notes}
+            theme={theme}
             isSharedView={isSharedView}
             onEditChoices={() => {
               setView('rate');
@@ -334,6 +339,8 @@ export function App() {
           />
         </main>
       )}
+
+      {footerBox}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { computeSummaryStats } from '../utils/stats';
 interface SummaryViewProps {
   ratings: Record<string, Rating>;
   notes: Record<string, string>;
+  theme: 'dark' | 'light';
   isSharedView: boolean;
   onEditChoices: () => void;
   onCreateOwn: () => void;
@@ -21,6 +22,7 @@ interface SummaryViewProps {
 export function SummaryView({
   ratings,
   notes,
+  theme,
   isSharedView,
   onEditChoices,
   onCreateOwn,
@@ -45,7 +47,7 @@ export function SummaryView({
   useEffect(() => {
     let cancelled = false;
     setRendering(true);
-    renderSummaryCard(ratings, notes)
+    renderSummaryCard(ratings, notes, theme)
       .then((res) => {
         if (!cancelled) setRendered(res);
       })
@@ -58,7 +60,7 @@ export function SummaryView({
     return () => {
       cancelled = true;
     };
-  }, [ratings, notes]);
+  }, [ratings, notes, theme]);
 
   const handleShare = async () => {
     const shareUrl = buildShareUrl({ ratings, notes });
@@ -88,7 +90,7 @@ export function SummaryView({
     if (!asset) {
       setRendering(true);
       try {
-        asset = await renderSummaryCard(ratings, notes);
+        asset = await renderSummaryCard(ratings, notes, theme);
         setRendered(asset);
       } finally {
         setRendering(false);
@@ -114,22 +116,22 @@ export function SummaryView({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-3 pt-4 pb-16 sm:px-5">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-3 pt-3 pb-10 sm:gap-6 sm:px-5">
       {/* Shared view banner */}
       {isSharedView && (
         <div className="neo-panel flex flex-wrap items-center justify-between gap-3 bg-[#b7a6ff] p-4 text-[#0c0c0c]">
           <div>
-            <p className="font-mono text-[0.72rem] font-bold tracking-[0.1em] uppercase">
-              Shared Chocolate Tier List
+            <p className="font-mono text-[0.7rem] font-bold tracking-[0.1em] uppercase">
+              Shared list
             </p>
-            <p className="mt-0.5 text-lg font-black tracking-[-0.02em]">
-              Someone shared their chocolate choices with you.
+            <p className="mt-0.5 text-base font-black tracking-[-0.02em] sm:text-lg">
+              Someone shared their chocolate choices.
             </p>
           </div>
           <button
             type="button"
             onClick={onCreateOwn}
-            className="neo-btn bg-[#ffe500] px-4 py-2.5 text-sm font-black tracking-[0.06em] uppercase text-[#0c0c0c]"
+            className="neo-btn bg-[#ffe500] px-4 py-2.5 text-sm font-black tracking-[0.05em] uppercase text-[#0c0c0c]"
           >
             Create your own →
           </button>
@@ -137,13 +139,13 @@ export function SummaryView({
       )}
 
       {/* Header row */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-xs font-bold tracking-[0.12em] uppercase text-[#0c0c0c]">
-            {isSharedView ? 'Their choices' : 'Your choices'} · {stats.totalRated} rated
+          <p className="font-mono text-xs font-bold tracking-[0.1em] uppercase opacity-80">
+            {stats.totalRated} rated · {stats.loveCount} 😍 · {stats.mehCount} 🫤 · {stats.hateCount} 🤢
           </p>
           <h2 className="mt-1 text-4xl font-black leading-[0.94] tracking-[-0.04em] uppercase sm:text-5xl">
-            The Verdict
+            Results
           </h2>
         </div>
 
@@ -151,18 +153,68 @@ export function SummaryView({
           <button
             type="button"
             onClick={onEditChoices}
-            className="neo-btn-sm bg-white px-3.5 py-2 font-mono text-xs font-bold tracking-[0.06em] uppercase text-[#0c0c0c]"
+            className="neo-btn-surface shrink-0 bg-white px-3 py-2 font-mono text-xs font-bold tracking-[0.05em] uppercase text-[#0c0c0c]"
           >
-            ← Edit choices
+            ← Edit
           </button>
         )}
       </div>
 
-      {/* Hero Stats: Favourite & Least Favourite Box */}
+      {/* Prominent Share & Download CTAs right at the top */}
+      <section className="neo-panel flex flex-col gap-3 bg-[#00d3c1] p-3.5 sm:flex-row sm:items-stretch sm:p-4">
+        <button
+          type="button"
+          onClick={handleShare}
+          className="neo-btn flex flex-1 flex-col items-center justify-center gap-1 bg-[#ffe500] px-5 py-4 text-center text-[#0c0c0c]"
+        >
+          <span className="text-xl font-black tracking-[0.04em] uppercase">
+            {shareFeedback === 'copied'
+              ? '✓ Link Copied!'
+              : shareFeedback === 'error'
+                ? 'Copy failed'
+                : 'Share link'}
+          </span>
+          <span className="font-mono text-[0.72rem] font-bold opacity-85">
+            {shareFeedback === 'copied' ? 'Send to friends' : 'Copies shareable URL'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleDownload}
+          disabled={stats.totalRated === 0}
+          className="neo-btn flex flex-1 items-center justify-between gap-4 bg-[#ffffff] px-5 py-3 text-left text-[#0c0c0c] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <div className="flex flex-col gap-1">
+            <span className="text-xl font-black leading-tight tracking-[0.04em] uppercase">
+              Download
+            </span>
+            <span className="font-mono text-[0.72rem] font-bold opacity-80">
+              {rendering ? 'Rendering...' : 'Save PNG image'}
+            </span>
+          </div>
+
+          <div className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden border-[3px] border-[#0c0c0c] bg-[#181818] shadow-[2px_2px_0_0_#0c0c0c]">
+            {rendered?.thumbnailUrl ? (
+              <img
+                src={rendered.thumbnailUrl}
+                alt="Preview of downloadable results image"
+                className="h-full w-full object-cover object-top"
+              />
+            ) : (
+              <span className="font-mono text-[0.6rem] font-bold text-white">
+                PNG
+              </span>
+            )}
+          </div>
+        </button>
+      </section>
+
+      {/* Top / Bottom Box stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <article className="neo-panel flex flex-col justify-between gap-2 bg-[#22e56b] p-5 text-[#0c0c0c]">
+        <article className="neo-panel flex flex-col justify-between gap-2 bg-[#22e56b] p-4 text-[#0c0c0c] sm:p-5">
           <p className="font-mono text-xs font-bold tracking-[0.14em] uppercase">
-            ★ Favourite Box
+            ★ Top Box
           </p>
           {stats.favouriteBox ? (
             <>
@@ -171,7 +223,7 @@ export function SummaryView({
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs font-bold">
                 <span className="border-[2px] border-[#0c0c0c] bg-white px-2 py-0.5 tabular-nums">
-                  Score {stats.favouriteBox.netScore >= 0 ? '+' : ''}
+                  {stats.favouriteBox.netScore >= 0 ? '+' : ''}
                   {stats.favouriteBox.netScore}
                 </span>
                 <span className="border-[2px] border-[#0c0c0c] bg-[#0c0c0c] px-2 py-0.5 text-white tabular-nums">
@@ -180,13 +232,13 @@ export function SummaryView({
               </div>
             </>
           ) : (
-            <p className="text-xl font-black">No chocolates rated yet</p>
+            <p className="text-xl font-black">—</p>
           )}
         </article>
 
-        <article className="neo-panel flex flex-col justify-between gap-2 bg-[#ff4d2d] p-5 text-white">
+        <article className="neo-panel flex flex-col justify-between gap-2 bg-[#ff4d2d] p-4 text-white sm:p-5">
           <p className="font-mono text-xs font-bold tracking-[0.14em] uppercase">
-            ✕ Least Favourite Box
+            ✕ Bottom Box
           </p>
           {stats.leastFavouriteBox ? (
             <>
@@ -195,7 +247,7 @@ export function SummaryView({
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs font-bold text-[#0c0c0c]">
                 <span className="border-[2px] border-[#0c0c0c] bg-white px-2 py-0.5 tabular-nums">
-                  Score {stats.leastFavouriteBox.netScore >= 0 ? '+' : ''}
+                  {stats.leastFavouriteBox.netScore >= 0 ? '+' : ''}
                   {stats.leastFavouriteBox.netScore}
                 </span>
                 <span className="border-[2px] border-[#0c0c0c] bg-[#0c0c0c] px-2 py-0.5 text-white tabular-nums">
@@ -204,20 +256,18 @@ export function SummaryView({
               </div>
             </>
           ) : (
-            <p className="text-xl font-black">
-              {stats.totalRated === 0 ? 'No chocolates rated yet' : 'Rate 2+ boxes to compare'}
-            </p>
+            <p className="text-xl font-black">—</p>
           )}
         </article>
       </div>
 
       {/* Per-box score breakdown */}
-      <section className="neo-panel bg-white p-4 sm:p-5">
+      <section className="neo-panel bg-white p-4 text-[#0c0c0c] sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-black tracking-[0.16em] uppercase text-[#0c0c0c]">
-            Box Score Breakdown
+          <h3 className="text-xs font-black tracking-[0.16em] uppercase">
+            Box Scores
           </h3>
-          <span className="font-mono text-[0.7rem] font-bold text-[#0c0c0c]">
+          <span className="font-mono text-[0.7rem] font-bold">
             😍 +2 · 🫤 0 · 🤢 -2
           </span>
         </div>
@@ -230,9 +280,12 @@ export function SummaryView({
             const hatePct = (b.hateCount / total) * 100;
 
             return (
-              <div key={b.collection.id} className="grid grid-cols-1 gap-1.5 sm:grid-cols-[11rem_1fr_auto] sm:items-center sm:gap-3">
+              <div
+                key={b.collection.id}
+                className="grid grid-cols-1 gap-1.5 sm:grid-cols-[10rem_1fr_auto] sm:items-center sm:gap-3"
+              >
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#0c0c0c] tabular-nums">
+                  <span className="font-mono text-xs font-bold tabular-nums">
                     #{b.rank}
                   </span>
                   <span
@@ -240,7 +293,7 @@ export function SummaryView({
                     style={{ backgroundColor: b.collection.bgColor }}
                     aria-hidden="true"
                   />
-                  <span className="text-sm font-black uppercase tracking-[-0.01em] text-[#0c0c0c]">
+                  <span className="text-sm font-black uppercase tracking-[-0.01em]">
                     {b.collection.shortName}
                   </span>
                 </div>
@@ -250,26 +303,23 @@ export function SummaryView({
                     <div
                       className="h-full bg-[#22e56b]"
                       style={{ width: `${lovePct}%` }}
-                      title={`${b.loveCount} love`}
                     />
                   )}
                   {mehPct > 0 && (
                     <div
                       className="h-full bg-[#ffe500]"
                       style={{ width: `${mehPct}%` }}
-                      title={`${b.mehCount} meh`}
                     />
                   )}
                   {hatePct > 0 && (
                     <div
                       className="h-full bg-[#ff4d2d]"
                       style={{ width: `${hatePct}%` }}
-                      title={`${b.hateCount} nope`}
                     />
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 font-mono text-xs font-bold tabular-nums text-[#0c0c0c] sm:justify-end">
+                <div className="flex items-center gap-2 font-mono text-xs font-bold tabular-nums sm:justify-end">
                   <span className="min-w-[2.5rem] text-left sm:text-right">
                     {b.netScore >= 0 ? `+${b.netScore}` : b.netScore}
                   </span>
@@ -283,20 +333,17 @@ export function SummaryView({
         </div>
       </section>
 
-      {/* Tier lists */}
+      {/* Tier lists — pure emoji + count */}
       <div className="flex flex-col gap-6">
         {tierGroups.map(({ rating, meta, items }) => (
           <section key={rating} className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
               <div
-                className="neo-card inline-flex items-center gap-2 px-3.5 py-2"
+                className="neo-surface-card inline-flex items-center gap-2.5 px-3.5 py-2"
                 style={{ backgroundColor: meta.bgColor, color: meta.textColor }}
               >
-                <span className="text-2xl leading-none" aria-hidden="true">
+                <span className="text-3xl leading-none" aria-hidden="true">
                   {meta.emoji}
-                </span>
-                <span className="text-sm font-black tracking-[0.06em] uppercase sm:text-base">
-                  {meta.label}
                 </span>
                 <span className="bg-[#0c0c0c] px-2 py-0.5 font-mono text-xs font-bold text-white tabular-nums">
                   {items.length}
@@ -305,8 +352,8 @@ export function SummaryView({
             </div>
 
             {items.length === 0 ? (
-              <div className="border-[3px] border-dashed border-[#0c0c0c] bg-white/70 px-4 py-3 font-mono text-xs font-bold text-[#0c0c0c]/70">
-                Nothing picked for {meta.emoji} {meta.label.toLowerCase()}.
+              <div className="border-[2px] border-dashed border-current/40 px-4 py-3 font-mono text-xs font-bold opacity-70">
+                None for {meta.emoji}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -316,7 +363,7 @@ export function SummaryView({
                   return (
                     <article
                       key={ch.id}
-                      className="neo-card flex items-center gap-3.5 bg-white p-3"
+                      className="neo-surface-card flex items-center gap-3.5 bg-white p-3 text-[#0c0c0c]"
                     >
                       <div
                         className="flex h-20 w-24 shrink-0 items-center justify-center border-[3px] border-[#0c0c0c] p-1.5"
@@ -330,7 +377,7 @@ export function SummaryView({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-base font-black leading-tight text-[#0c0c0c]">
+                        <h4 className="text-base font-black leading-tight">
                           {ch.name}
                         </h4>
                         <span
@@ -343,7 +390,7 @@ export function SummaryView({
                           {col.shortName}
                         </span>
                         {note && (
-                          <p className="mt-1.5 break-words border-l-[3px] border-[#0c0c0c] bg-[#ffe500]/55 px-2 py-1 font-mono text-xs italic text-[#0c0c0c]">
+                          <p className="mt-1.5 break-words border-l-[3px] border-[#0c0c0c] bg-[#ffe500]/70 px-2 py-1 font-mono text-xs italic text-[#0c0c0c]">
                             “{note}”
                           </p>
                         )}
@@ -357,60 +404,6 @@ export function SummaryView({
         ))}
       </div>
 
-      {/* Action CTAs: Share & Download image with live thumbnail preview (matches Wireframe 3) */}
-      <div className="neo-panel mt-2 flex flex-col gap-3 bg-[#00d3c1] p-4 sm:flex-row sm:items-stretch sm:justify-center sm:p-5">
-        <button
-          type="button"
-          onClick={handleShare}
-          className="neo-btn flex flex-1 flex-col items-center justify-center gap-1 bg-[#ffe500] px-5 py-4 text-center text-[#0c0c0c]"
-        >
-          <span className="text-lg font-black tracking-[0.04em] uppercase">
-            {shareFeedback === 'copied'
-              ? '✓ Link Copied!'
-              : shareFeedback === 'error'
-                ? 'Copy failed — try URL'
-                : 'Share'}
-          </span>
-          <span className="font-mono text-[0.7rem] font-bold opacity-85">
-            {shareFeedback === 'copied'
-              ? 'Send it to your friends'
-              : 'URL encodes your picks & notes'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleDownload}
-          disabled={stats.totalRated === 0}
-          className="neo-btn flex flex-1 items-center justify-between gap-4 bg-[#ffe500] px-5 py-3 text-left text-[#0c0c0c] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <div className="flex flex-col gap-1">
-            <span className="text-lg font-black leading-tight tracking-[0.04em] uppercase">
-              Download image
-            </span>
-            <span className="font-mono text-[0.7rem] font-bold opacity-85">
-              {rendering ? 'Rendering preview...' : 'Save PNG poster'}
-            </span>
-          </div>
-
-          {/* Live miniature preview thumbnail inside the button */}
-          <div className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden border-[3px] border-[#0c0c0c] bg-[#f4f1e8] shadow-[2px_2px_0_0_#0c0c0c]">
-            {rendered?.thumbnailUrl ? (
-              <img
-                src={rendered.thumbnailUrl}
-                alt="Preview of downloadable summary poster"
-                className="h-full w-full object-cover object-top"
-              />
-            ) : (
-              <span className="font-mono text-[0.6rem] font-bold text-[#0c0c0c]">
-                PNG
-              </span>
-            )}
-          </div>
-        </button>
-      </div>
-
-      {/* Bottom CTA for shared view */}
       {isSharedView && (
         <div className="flex justify-center pt-2">
           <button
@@ -418,7 +411,7 @@ export function SummaryView({
             onClick={onCreateOwn}
             className="neo-btn bg-[#22e56b] px-6 py-3.5 text-base font-black tracking-[0.06em] uppercase text-[#0c0c0c]"
           >
-            Make your own chocolate tier list →
+            Create your own →
           </button>
         </div>
       )}

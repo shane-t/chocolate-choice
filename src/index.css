@@ -21,10 +21,31 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+:root,
+[data-theme='dark'] {
+  --page-bg: #0e0e0e;
+  --page-fg: #f4f1e8;
+  --page-dot: rgba(255, 255, 255, 0.12);
+  --panel-border: #f4f1e8;
+  --panel-shadow: #e5e1d8;
+  --surface-bg: #181818;
+  --surface-fg: #f4f1e8;
+}
+
+[data-theme='light'] {
+  --page-bg: #f4f1e8;
+  --page-fg: #0c0c0c;
+  --page-dot: rgba(12, 12, 12, 0.14);
+  --panel-border: #0c0c0c;
+  --panel-shadow: #0c0c0c;
+  --surface-bg: #ffffff;
+  --surface-fg: #0c0c0c;
+}
+
 @layer base {
   html {
-    background-color: var(--color-paper);
-    color: var(--color-ink);
+    background-color: var(--page-bg);
+    color: var(--page-fg);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
@@ -32,8 +53,8 @@
   body {
     margin: 0;
     min-height: 100svh;
-    background-color: var(--color-paper);
-    color: var(--color-ink);
+    background-color: var(--page-bg);
+    color: var(--page-fg);
     overflow-x: clip;
   }
 
@@ -42,13 +63,25 @@
   }
 }
 
-/* Neo-brutalist utility classes (mirrors CodeFronts twr-12 board) */
+/* Outer panels sitting on the page ground (crisp contrast in both dark and light mode) */
 .neo-panel {
-  border: 3px solid #0c0c0c;
-  box-shadow: 6px 6px 0 0 #0c0c0c;
+  border: 3px solid var(--panel-border);
+  box-shadow: 6px 6px 0 0 var(--panel-shadow);
 }
 
+/* Inner cards sitting inside coloured panels or light surfaces */
 .neo-card {
+  border: 3px solid #0c0c0c;
+  box-shadow: 4px 4px 0 0 #0c0c0c;
+}
+
+/* On dark mode, cards sitting directly on the dark page ground use light neo edge */
+[data-theme='dark'] .neo-surface-card {
+  border: 3px solid #f4f1e8;
+  box-shadow: 4px 4px 0 0 #e5e1d8;
+}
+
+[data-theme='light'] .neo-surface-card {
   border: 3px solid #0c0c0c;
   box-shadow: 4px 4px 0 0 #0c0c0c;
 }
@@ -91,6 +124,24 @@
   outline-offset: 2px;
 }
 
+/* Buttons sitting directly on the dark page ground */
+.neo-btn-surface {
+  border: 2px solid var(--panel-border);
+  box-shadow: 3px 3px 0 0 var(--panel-shadow);
+  transition: none;
+  cursor: pointer;
+}
+
+.neo-btn-surface:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+
+.neo-btn-surface:focus-visible {
+  outline: 3px solid #1f3bd8;
+  outline-offset: 2px;
+}
+
 .treat-shadow {
   filter: drop-shadow(0 6px 0 rgba(12, 12, 12, 0.35));
 }
@@ -100,9 +151,9 @@
   image-rendering: crisp-edges;
 }
 
-/* Tiny crisp grid dots on paper background */
+/* Subtle dot grid responding to theme */
 .paper-grid {
-  background-color: #f4f1e8;
-  background-image: radial-gradient(#0c0c0c22 1.25px, transparent 1.25px);
+  background-color: var(--page-bg);
+  background-image: radial-gradient(var(--page-dot) 1.25px, transparent 1.25px);
   background-size: 20px 20px;
 }

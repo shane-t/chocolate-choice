@@ -24,11 +24,8 @@ export interface Chocolate {
 export interface RatingMeta {
   key: Rating;
   emoji: string;
-  label: string;
-  shortLabel: string;
   stepNumber: number;
   suggestedMin: number;
-  prompt: string;
   bgColor: string;
   textColor: string;
   score: number;
@@ -40,11 +37,8 @@ export const RATING_META: Record<Rating, RatingMeta> = {
   love: {
     key: 'love',
     emoji: '😍',
-    label: 'Favourites',
-    shortLabel: 'LOVE',
     stepNumber: 1,
     suggestedMin: 5,
-    prompt: 'Pick 5 or more favourites',
     bgColor: '#22e56b',
     textColor: '#0c0c0c',
     score: 2,
@@ -52,11 +46,8 @@ export const RATING_META: Record<Rating, RatingMeta> = {
   meh: {
     key: 'meh',
     emoji: '🫤',
-    label: 'Take or leave',
-    shortLabel: 'MEH',
     stepNumber: 2,
     suggestedMin: 3,
-    prompt: 'Pick 3 or more you could take or leave (optional)',
     bgColor: '#ffe500',
     textColor: '#0c0c0c',
     score: 0,
@@ -64,11 +55,8 @@ export const RATING_META: Record<Rating, RatingMeta> = {
   hate: {
     key: 'hate',
     emoji: '🤢',
-    label: 'Bottom of the tub',
-    shortLabel: 'NOPE',
     stepNumber: 3,
     suggestedMin: 3,
-    prompt: 'Pick 3 or more you leave behind (optional)',
     bgColor: '#ff4d2d',
     textColor: '#ffffff',
     score: -2,
