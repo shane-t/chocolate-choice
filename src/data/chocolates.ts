@@ -6,10 +6,8 @@ export interface Collection {
   id: CollectionId;
   name: string;
   shortName: string;
-  maker: string;
   bgColor: string;
   textColor: string;
-  eyebrowColor: string;
   accentColor: string;
   accentTextColor: string;
 }
@@ -24,8 +22,6 @@ export interface Chocolate {
 export interface RatingMeta {
   key: Rating;
   emoji: string;
-  stepNumber: number;
-  suggestedMin: number;
   bgColor: string;
   textColor: string;
   score: number;
@@ -37,8 +33,6 @@ export const RATING_META: Record<Rating, RatingMeta> = {
   love: {
     key: 'love',
     emoji: '😍',
-    stepNumber: 1,
-    suggestedMin: 5,
     bgColor: '#22e56b',
     textColor: '#0c0c0c',
     score: 2,
@@ -46,8 +40,6 @@ export const RATING_META: Record<Rating, RatingMeta> = {
   meh: {
     key: 'meh',
     emoji: '🫤',
-    stepNumber: 2,
-    suggestedMin: 3,
     bgColor: '#ffe500',
     textColor: '#0c0c0c',
     score: 0,
@@ -55,8 +47,6 @@ export const RATING_META: Record<Rating, RatingMeta> = {
   hate: {
     key: 'hate',
     emoji: '🤢',
-    stepNumber: 3,
-    suggestedMin: 3,
     bgColor: '#ff4d2d',
     textColor: '#ffffff',
     score: -2,
@@ -68,10 +58,8 @@ export const COLLECTIONS: Collection[] = [
     id: 'quality-street',
     name: 'Quality Street',
     shortName: 'Quality St',
-    maker: 'Nestlé',
     bgColor: '#73216D',
     textColor: '#ffffff',
-    eyebrowColor: '#ffe500',
     accentColor: '#ffe500',
     accentTextColor: '#0c0c0c',
   },
@@ -79,10 +67,8 @@ export const COLLECTIONS: Collection[] = [
     id: 'roses',
     name: 'Roses',
     shortName: 'Roses',
-    maker: 'Cadbury',
     bgColor: '#2077BC',
     textColor: '#ffffff',
-    eyebrowColor: '#ffe500',
     accentColor: '#00d3c1',
     accentTextColor: '#0c0c0c',
   },
@@ -90,10 +76,8 @@ export const COLLECTIONS: Collection[] = [
     id: 'heroes',
     name: 'Heroes',
     shortName: 'Heroes',
-    maker: 'Cadbury',
     bgColor: '#674898',
     textColor: '#ffffff',
-    eyebrowColor: '#ffe500',
     accentColor: '#b7a6ff',
     accentTextColor: '#0c0c0c',
   },
@@ -101,10 +85,8 @@ export const COLLECTIONS: Collection[] = [
     id: 'celebrations',
     name: 'Celebrations',
     shortName: 'Celebrations',
-    maker: 'Mars',
     bgColor: '#FE2E29',
     textColor: '#ffffff',
-    eyebrowColor: '#ffe500',
     accentColor: '#ffe500',
     accentTextColor: '#0c0c0c',
   },

@@ -12,6 +12,12 @@ interface SharePayloadV1 {
   n?: Record<string, string>;
 }
 
+export interface RouteState {
+  mode: 'rate' | 'results' | 'edit';
+  encoded: string | null;
+  state: ChoicesState;
+}
+
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
@@ -95,9 +101,18 @@ export function decodeChoices(encoded: string): ChoicesState | null {
   }
 }
 
-export function readSharedChoicesFromUrl(): { state: ChoicesState; hadParam: boolean } {
+export function readRouteFromUrl(): RouteState {
   try {
     const params = new URLSearchParams(window.location.search);
+
+    const editParam = params.get('edit');
+    if (editParam) {
+      const decoded = decodeChoices(editParam);
+      if (decoded) {
+        return { mode: 'edit', encoded: editParam, state: decoded };
+      }
+    }
+
     let encoded = params.get('c');
     if (!encoded && window.location.hash) {
       const hashStr = window.location.hash.replace(/^#/, '');
@@ -108,17 +123,16 @@ export function readSharedChoicesFromUrl(): { state: ChoicesState; hadParam: boo
         encoded = hashParams.get('c');
       }
     }
-    if (!encoded) {
-      return { state: { ratings: {}, notes: {} }, hadParam: false };
+    if (encoded) {
+      const decoded = decodeChoices(encoded);
+      if (decoded) {
+        return { mode: 'results', encoded, state: decoded };
+      }
     }
-    const decoded = decodeChoices(encoded);
-    if (!decoded) {
-      return { state: { ratings: {}, notes: {} }, hadParam: false };
-    }
-    return { state: decoded, hadParam: true };
   } catch {
-    return { state: { ratings: {}, notes: {} }, hadParam: false };
+    // ignore malformed URL
   }
+  return { mode: 'rate', encoded: null, state: { ratings: {}, notes: {} } };
 }
 
 export function buildShareUrl(state: ChoicesState): string {
@@ -127,5 +141,21 @@ export function buildShareUrl(state: ChoicesState): string {
   url.hash = '';
   url.search = '';
   url.searchParams.set('c', encoded);
+  return url.toString();
+}
+
+export function buildEditUrl(state: ChoicesState): string {
+  const encoded = encodeChoices(state);
+  const url = new URL(window.location.href);
+  url.hash = '';
+  url.search = '';
+  url.searchParams.set('edit', encoded);
+  return url.toString();
+}
+
+export function getBaseUrl(): string {
+  const url = new URL(window.location.href);
+  url.hash = '';
+  url.search = '';
   return url.toString();
 }

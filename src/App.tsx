@@ -10,27 +10,38 @@ import {
   Rating,
   getChocolatesByCollection,
 } from './data/chocolates';
-import { readSharedChoicesFromUrl } from './utils/shareCodec';
+import {
+  ChoicesState,
+  buildEditUrl,
+  buildShareUrl,
+  encodeChoices,
+  getBaseUrl,
+  readRouteFromUrl,
+} from './utils/shareCodec';
 
 const DRAFT_KEY = 'chocolate-choice-draft-v1';
 const THEME_KEY = 'chocolate-choice-theme-v1';
+const OWN_RESULT_KEY = 'chocolate-choice-own-c';
 
-interface DraftData {
-  ratings: Record<string, Rating>;
-  notes: Record<string, string>;
-}
-
-function loadDraft(): DraftData {
+function loadDraft(): ChoicesState {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return { ratings: {}, notes: {} };
-    const parsed = JSON.parse(raw) as Partial<DraftData>;
+    const parsed = JSON.parse(raw) as Partial<ChoicesState>;
     return {
       ratings: parsed.ratings && typeof parsed.ratings === 'object' ? parsed.ratings : {},
       notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
     };
   } catch {
     return { ratings: {}, notes: {} };
+  }
+}
+
+function clearDraftStorage(): void {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // ignore
   }
 }
 
@@ -44,21 +55,55 @@ function loadTheme(): 'dark' | 'light' {
   return 'dark';
 }
 
+function isOwnResult(encoded: string | null): boolean {
+  if (!encoded) return false;
+  try {
+    return sessionStorage.getItem(OWN_RESULT_KEY) === encoded;
+  } catch {
+    return false;
+  }
+}
+
+function markOwnResult(encoded: string): void {
+  try {
+    sessionStorage.setItem(OWN_RESULT_KEY, encoded);
+  } catch {
+    // ignore
+  }
+}
+
 export function App() {
-  const initialShared = useMemo(() => readSharedChoicesFromUrl(), []);
+  const initialRoute = useMemo(() => readRouteFromUrl(), []);
 
-  const [isSharedView, setIsSharedView] = useState(initialShared.hadParam);
   const [view, setView] = useState<'rate' | 'summary'>(
-    initialShared.hadParam ? 'summary' : 'rate'
+    initialRoute.mode === 'results' ? 'summary' : 'rate'
   );
-  const [activeStep, setActiveStep] = useState<Rating>('love');
+  const [isSharedView, setIsSharedView] = useState<boolean>(
+    initialRoute.mode === 'results' && !isOwnResult(initialRoute.encoded)
+  );
 
-  const [ratings, setRatings] = useState<Record<string, Rating>>(() =>
-    initialShared.hadParam ? initialShared.state.ratings : loadDraft().ratings
+  // Active editor inputs (cleared whenever user navigates to Results)
+  const [ratings, setRatings] = useState<Record<string, Rating>>(() => {
+    if (initialRoute.mode === 'edit') return initialRoute.state.ratings;
+    if (initialRoute.mode === 'results') return {};
+    return loadDraft().ratings;
+  });
+  const [notes, setNotes] = useState<Record<string, string>>(() => {
+    if (initialRoute.mode === 'edit') return initialRoute.state.notes;
+    if (initialRoute.mode === 'results') return {};
+    return loadDraft().notes;
+  });
+
+  // Snapshot rendered on the Results page (also used to build the Base64 ?edit= link)
+  const [resultsState, setResultsState] = useState<ChoicesState>(() =>
+    initialRoute.mode === 'results' ? initialRoute.state : { ratings: {}, notes: {} }
   );
-  const [notes, setNotes] = useState<Record<string, string>>(() =>
-    initialShared.hadParam ? initialShared.state.notes : loadDraft().notes
-  );
+
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const [pickOrder, setPickOrder] = useState<string[]>(() => {
+    const src = initialRoute.mode === 'edit' ? initialRoute.state.ratings : initialRoute.mode === 'rate' ? loadDraft().ratings : {};
+    return Object.keys(src);
+  });
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => loadTheme());
   const [snowEnabled, setSnowEnabled] = useState<boolean>(() => isDecemberNow());
@@ -72,29 +117,78 @@ export function App() {
     }
   }, [theme]);
 
+  // Persist draft only while actively rating
   useEffect(() => {
-    if (isSharedView) return;
+    if (view !== 'rate') return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ratings, notes }));
+      if (Object.keys(ratings).length === 0 && Object.keys(notes).length === 0) {
+        localStorage.removeItem(DRAFT_KEY);
+      } else {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ratings, notes }));
+      }
     } catch {
       // ignore
     }
-  }, [ratings, notes, isSharedView]);
+  }, [ratings, notes, view]);
 
-  const counts = useMemo<Record<Rating, number>>(() => {
-    const c: Record<Rating, number> = { love: 0, meh: 0, hate: 0 };
-    for (const r of Object.values(ratings)) {
-      c[r]++;
+  // Handle browser Back/Forward across ?c=, ?edit=, and root /
+  useEffect(() => {
+    const onPopState = () => {
+      const route = readRouteFromUrl();
+      setOpenCardId(null);
+      if (route.mode === 'results') {
+        setResultsState(route.state);
+        setRatings({});
+        setNotes({});
+        setPickOrder([]);
+        setIsSharedView(!isOwnResult(route.encoded));
+        setView('summary');
+      } else if (route.mode === 'edit') {
+        setRatings(route.state.ratings);
+        setNotes(route.state.notes);
+        setPickOrder(Object.keys(route.state.ratings));
+        setIsSharedView(false);
+        setView('rate');
+      } else {
+        setRatings({});
+        setNotes({});
+        setPickOrder([]);
+        setIsSharedView(false);
+        setView('rate');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const pickedEmojis = useMemo<string[]>(() => {
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    for (const id of pickOrder) {
+      const r = ratings[id];
+      if (r) {
+        ordered.push(RATING_META[r].emoji);
+        seen.add(id);
+      }
     }
-    return c;
-  }, [ratings]);
+    for (const [id, r] of Object.entries(ratings)) {
+      if (!seen.has(id)) {
+        ordered.push(RATING_META[r].emoji);
+      }
+    }
+    return ordered;
+  }, [pickOrder, ratings]);
 
-  const totalRated = counts.love + counts.meh + counts.hate;
+  const totalRated = pickedEmojis.length;
 
-  // Tap: same step -> unselect; unrated or other step -> overwrite with current step (keeps note)
-  const handleTapChocolate = (id: string) => {
+  const handleToggleOpen = (id: string) => {
+    setOpenCardId((prev) => (prev === id ? null : id));
+  };
+
+  const handleSelectRating = (id: string, nextRating: Rating) => {
     const existing = ratings[id];
-    if (existing === activeStep) {
+    if (existing === nextRating) {
+      // Tapping active emoji turns it off and clears its note
       setRatings((prev) => {
         const copy = { ...prev };
         delete copy[id];
@@ -105,8 +199,11 @@ export function App() {
         delete copy[id];
         return copy;
       });
+      setPickOrder((prev) => prev.filter((item) => item !== id));
     } else {
-      setRatings((prev) => ({ ...prev, [id]: activeStep }));
+      // Set or switch emoji (keeps any existing note)
+      setRatings((prev) => ({ ...prev, [id]: nextRating }));
+      setPickOrder((prev) => (prev.includes(id) ? prev : [...prev, id]));
     }
   };
 
@@ -114,23 +211,53 @@ export function App() {
     setNotes((prev) => ({ ...prev, [id]: value }));
   };
 
-  const handleBackStep = () => {
-    if (activeStep === 'hate') {
-      setActiveStep('meh');
-    } else if (activeStep === 'meh') {
-      setActiveStep('love');
-    }
+  const handleGoToResults = () => {
+    if (totalRated === 0) return;
+    const snapshot: ChoicesState = {
+      ratings: { ...ratings },
+      notes: { ...notes },
+    };
+    const encoded = encodeChoices(snapshot);
+    const resultsUrl = buildShareUrl(snapshot);
+
+    // Save snapshot for Results view, remember as own result in this session, then CLEAR inputs
+    setResultsState(snapshot);
+    markOwnResult(encoded);
+    setRatings({});
+    setNotes({});
+    setPickOrder([]);
+    setOpenCardId(null);
+    clearDraftStorage();
+
+    setIsSharedView(false);
+    setView('summary');
+    window.history.pushState({}, '', resultsUrl);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleNextStep = () => {
-    if (activeStep === 'love') {
-      setActiveStep('meh');
-    } else if (activeStep === 'meh') {
-      setActiveStep('hate');
-    } else {
-      setView('summary');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  const handleEditChoices = () => {
+    const url = buildEditUrl(resultsState);
+    setRatings({ ...resultsState.ratings });
+    setNotes({ ...resultsState.notes });
+    setPickOrder(Object.keys(resultsState.ratings));
+    setOpenCardId(null);
+    setIsSharedView(false);
+    setView('rate');
+    window.history.pushState({}, '', url);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCreateOwn = () => {
+    const base = getBaseUrl();
+    setRatings({});
+    setNotes({});
+    setPickOrder([]);
+    setOpenCardId(null);
+    clearDraftStorage();
+    setIsSharedView(false);
+    setView('rate');
+    window.history.pushState({}, '', base);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleReset = () => {
@@ -139,24 +266,13 @@ export function App() {
     }
     setRatings({});
     setNotes({});
-    setActiveStep('love');
-    setView('rate');
+    setPickOrder([]);
+    setOpenCardId(null);
+    clearDraftStorage();
+    window.history.replaceState({}, '', getBaseUrl());
   };
 
-  const handleCreateOwn = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('c');
-    url.hash = '';
-    window.history.replaceState({}, '', url.toString());
-
-    const draft = loadDraft();
-    setRatings(draft.ratings);
-    setNotes(draft.notes);
-    setIsSharedView(false);
-    setActiveStep('love');
-    setView('rate');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const editUrl = useMemo(() => buildEditUrl(resultsState), [resultsState]);
 
   const footerBox = (
     <footer className="relative z-10 mx-auto w-full max-w-5xl px-3 pt-2 pb-10 sm:px-5">
@@ -197,7 +313,7 @@ export function App() {
           </button>
         </div>
 
-        {!isSharedView && view === 'rate' && totalRated > 0 && (
+        {view === 'rate' && totalRated > 0 && (
           <button
             type="button"
             onClick={handleReset}
@@ -218,12 +334,9 @@ export function App() {
     <div className="paper-grid relative min-h-svh">
       <PixelSnow enabled={snowEnabled} />
 
-      {/* Clean minimal masthead */}
+      {/* Minimal masthead — title only */}
       <header className="relative z-20 mx-auto max-w-5xl px-3 pt-4 pb-1 sm:px-5 sm:pt-5">
-        <p className="font-mono text-[0.66rem] font-bold tracking-[0.14em] uppercase opacity-75">
-          Quality Street · Roses · Heroes · Celebrations
-        </p>
-        <h1 className="mt-0.5 text-2xl font-black leading-[0.95] tracking-[-0.04em] uppercase sm:text-4xl">
+        <h1 className="text-2xl font-black leading-[0.95] tracking-[-0.04em] uppercase sm:text-4xl">
           Chocolate Choices
         </h1>
       </header>
@@ -231,10 +344,8 @@ export function App() {
       {view === 'rate' ? (
         <main className="relative z-10 pb-8">
           <FloatingStepBar
-            activeStep={activeStep}
-            counts={counts}
-            onBack={handleBackStep}
-            onNext={handleNextStep}
+            pickedEmojis={pickedEmojis}
+            onResults={handleGoToResults}
           />
 
           {/* 4 brand-colored collection sections */}
@@ -253,25 +364,17 @@ export function App() {
                     color: collection.textColor,
                   }}
                 >
-                  <div className="mb-3.5 flex items-end justify-between gap-2 border-b-[3px] border-[#0c0c0c] pb-2.5 sm:mb-5">
-                    <div>
-                      <p
-                        className="font-mono text-[0.68rem] font-bold tracking-[0.14em] uppercase"
-                        style={{ color: collection.eyebrowColor }}
-                      >
-                        {collection.maker} · {items.length}
-                      </p>
-                      <h2
-                        id={`section-${collection.id}`}
-                        className="mt-0.5 text-2xl font-black leading-none tracking-[-0.03em] uppercase sm:text-3xl"
-                        style={{
-                          color: collection.textColor,
-                          textShadow: '3px 3px 0 #0c0c0c',
-                        }}
-                      >
-                        {collection.name}
-                      </h2>
-                    </div>
+                  <div className="mb-3.5 flex items-center justify-between gap-2 border-b-[3px] border-[#0c0c0c] pb-2.5 sm:mb-5">
+                    <h2
+                      id={`section-${collection.id}`}
+                      className="text-2xl font-black leading-none tracking-[-0.03em] uppercase sm:text-3xl"
+                      style={{
+                        color: collection.textColor,
+                        textShadow: '3px 3px 0 #0c0c0c',
+                      }}
+                    >
+                      {collection.name}
+                    </h2>
 
                     <span
                       className="border-[3px] border-[#0c0c0c] px-2 py-0.5 font-mono text-xs font-bold tabular-nums shadow-[3px_3px_0_0_#0c0c0c]"
@@ -292,8 +395,9 @@ export function App() {
                         chocolate={chocolate}
                         rating={ratings[chocolate.id]}
                         note={notes[chocolate.id] || ''}
-                        activeStep={activeStep}
-                        onTap={handleTapChocolate}
+                        isOpen={openCardId === chocolate.id}
+                        onToggleOpen={handleToggleOpen}
+                        onSelectRating={handleSelectRating}
                         onChangeNote={handleChangeNote}
                       />
                     ))}
@@ -303,38 +407,30 @@ export function App() {
             })}
           </div>
 
-          {/* Bottom step button */}
-          <div className="mx-auto mt-7 mb-2 flex max-w-5xl justify-center px-3 sm:px-5">
-            <button
-              type="button"
-              onClick={handleNextStep}
-              className="neo-btn px-7 py-3.5 text-base font-black tracking-[0.06em] uppercase text-[#0c0c0c]"
-              style={{
-                backgroundColor:
-                  activeStep === 'hate' ? '#22e56b' : '#ffe500',
-              }}
-            >
-              {activeStep === 'love'
-                ? `Next ${RATING_META.meh.emoji} →`
-                : activeStep === 'meh'
-                  ? `Next ${RATING_META.hate.emoji} →`
-                  : 'Results →'}
-            </button>
-          </div>
+          {/* Bottom Results CTA — only shown when at least 1 emoji is picked */}
+          {totalRated > 0 && (
+            <div className="mx-auto mt-7 mb-2 flex max-w-5xl justify-center px-3 sm:px-5">
+              <button
+                type="button"
+                onClick={handleGoToResults}
+                className="neo-btn bg-[#22e56b] px-7 py-3.5 text-base font-black tracking-[0.06em] uppercase text-[#0c0c0c]"
+              >
+                Results →
+              </button>
+            </div>
+          )}
 
           <ScrollHint />
         </main>
       ) : (
         <main className="relative z-10">
           <SummaryView
-            ratings={ratings}
-            notes={notes}
+            ratings={resultsState.ratings}
+            notes={resultsState.notes}
             theme={theme}
             isSharedView={isSharedView}
-            onEditChoices={() => {
-              setView('rate');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            editUrl={editUrl}
+            onEditChoices={handleEditChoices}
             onCreateOwn={handleCreateOwn}
           />
         </main>

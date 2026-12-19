@@ -15,6 +15,7 @@ interface SummaryViewProps {
   notes: Record<string, string>;
   theme: 'dark' | 'light';
   isSharedView: boolean;
+  editUrl: string;
   onEditChoices: () => void;
   onCreateOwn: () => void;
 }
@@ -24,6 +25,7 @@ export function SummaryView({
   notes,
   theme,
   isSharedView,
+  editUrl,
   onEditChoices,
   onCreateOwn,
 }: SummaryViewProps) {
@@ -150,13 +152,16 @@ export function SummaryView({
         </div>
 
         {!isSharedView && (
-          <button
-            type="button"
-            onClick={onEditChoices}
-            className="neo-btn-surface shrink-0 bg-white px-3 py-2 font-mono text-xs font-bold tracking-[0.05em] uppercase text-[#0c0c0c]"
+          <a
+            href={editUrl}
+            onClick={(e) => {
+              e.preventDefault();
+              onEditChoices();
+            }}
+            className="neo-btn-surface inline-block shrink-0 bg-white px-3 py-2 font-mono text-xs font-bold tracking-[0.05em] uppercase text-[#0c0c0c] no-underline"
           >
             ← Edit
-          </button>
+          </a>
         )}
       </div>
 

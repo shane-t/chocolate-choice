@@ -131,7 +131,7 @@ export async function renderSummaryCard(
   const cardH = 122;
 
   let totalH = PAD;
-  totalH += 134; // header
+  totalH += 108; // header
   totalH += 168; // box stat cards
   totalH += 190; // per-box breakdown bar panel
   totalH += 30;
@@ -165,19 +165,16 @@ export async function renderSummaryCard(
 
   // Header
   ctx.fillStyle = fg;
-  ctx.font = '700 20px "JetBrains Mono", monospace';
-  ctx.fillText('QUALITY STREET · ROSES · HEROES · CELEBRATIONS', PAD, y + 22);
-
   ctx.font = '900 72px "Archivo", Helvetica, Arial, sans-serif';
-  ctx.fillText('CHOCOLATE CHOICES', PAD, y + 92);
+  ctx.fillText('CHOCOLATE CHOICES', PAD, y + 62);
 
   ctx.font = '700 22px "JetBrains Mono", monospace';
   ctx.fillText(
     `${stats.totalRated} RATED  ·  ${stats.loveCount} 😍  ·  ${stats.mehCount} 🫤  ·  ${stats.hateCount} 🤢`,
     PAD,
-    y + 122
+    y + 96
   );
-  y += 134;
+  y += 108;
 
   // Top & bottom box stat cards
   const halfW = (INNER - gap) / 2;
