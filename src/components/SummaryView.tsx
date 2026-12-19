@@ -16,7 +16,9 @@ interface SummaryViewProps {
   theme: 'dark' | 'light';
   isSharedView: boolean;
   editUrl: string;
+  homeUrl: string;
   onEditChoices: () => void;
+  onStartAgain: () => void;
   onCreateOwn: () => void;
 }
 
@@ -26,7 +28,9 @@ export function SummaryView({
   theme,
   isSharedView,
   editUrl,
+  homeUrl,
   onEditChoices,
+  onStartAgain,
   onCreateOwn,
 }: SummaryViewProps) {
   const [rendered, setRendered] = useState<RenderedSummary | null>(null);
@@ -141,7 +145,7 @@ export function SummaryView({
       )}
 
       {/* Header row */}
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-xs font-bold tracking-[0.1em] uppercase opacity-80">
             {stats.totalRated} rated · {stats.loveCount} 😍 · {stats.mehCount} 🫤 · {stats.hateCount} 🤢
@@ -152,16 +156,28 @@ export function SummaryView({
         </div>
 
         {!isSharedView && (
-          <a
-            href={editUrl}
-            onClick={(e) => {
-              e.preventDefault();
-              onEditChoices();
-            }}
-            className="neo-btn-surface inline-block shrink-0 bg-white px-3 py-2 font-mono text-xs font-bold tracking-[0.05em] uppercase text-[#0c0c0c] no-underline"
-          >
-            ← Edit
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={editUrl}
+              onClick={(e) => {
+                e.preventDefault();
+                onEditChoices();
+              }}
+              className="neo-btn-surface inline-block shrink-0 bg-white px-3 py-2 font-mono text-xs font-bold tracking-[0.05em] uppercase text-[#0c0c0c] no-underline"
+            >
+              ← Edit
+            </a>
+            <a
+              href={homeUrl}
+              onClick={(e) => {
+                e.preventDefault();
+                onStartAgain();
+              }}
+              className="neo-btn-surface inline-block shrink-0 bg-[#ff4d2d] px-3 py-2 font-mono text-xs font-bold tracking-[0.05em] uppercase text-white no-underline"
+            >
+              Start Again
+            </a>
+          </div>
         )}
       </div>
 

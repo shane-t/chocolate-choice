@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChocolateCard } from './components/ChocolateCard';
 import { FloatingStepBar } from './components/FloatingStepBar';
 import { PixelSnow, isDecemberNow } from './components/PixelSnow';
@@ -100,6 +100,8 @@ export function App() {
   );
 
   const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const [hasReachedEnd, setHasReachedEnd] = useState(false);
+  const bottomCtaRef = useRef<HTMLDivElement | null>(null);
   const [pickOrder, setPickOrder] = useState<string[]>(() => {
     const src = initialRoute.mode === 'edit' ? initialRoute.state.ratings : initialRoute.mode === 'rate' ? loadDraft().ratings : {};
     return Object.keys(src);
@@ -147,12 +149,14 @@ export function App() {
         setRatings(route.state.ratings);
         setNotes(route.state.notes);
         setPickOrder(Object.keys(route.state.ratings));
+        setHasReachedEnd(false);
         setIsSharedView(false);
         setView('rate');
       } else {
         setRatings({});
         setNotes({});
         setPickOrder([]);
+        setHasReachedEnd(false);
         setIsSharedView(false);
         setView('rate');
       }
@@ -180,6 +184,24 @@ export function App() {
   }, [pickOrder, ratings]);
 
   const totalRated = pickedEmojis.length;
+
+  // Reveal Results button in the sticky top bar only once user reaches the bottom Results CTA
+  useEffect(() => {
+    if (view !== 'rate' || totalRated === 0 || hasReachedEnd) return;
+    const el = bottomCtaRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setHasReachedEnd(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [view, totalRated, hasReachedEnd]);
 
   const handleToggleOpen = (id: string) => {
     setOpenCardId((prev) => (prev === id ? null : id));
@@ -241,6 +263,7 @@ export function App() {
     setNotes({ ...resultsState.notes });
     setPickOrder(Object.keys(resultsState.ratings));
     setOpenCardId(null);
+    setHasReachedEnd(false);
     setIsSharedView(false);
     setView('rate');
     window.history.pushState({}, '', url);
@@ -253,6 +276,7 @@ export function App() {
     setNotes({});
     setPickOrder([]);
     setOpenCardId(null);
+    setHasReachedEnd(false);
     clearDraftStorage();
     setIsSharedView(false);
     setView('rate');
@@ -268,11 +292,13 @@ export function App() {
     setNotes({});
     setPickOrder([]);
     setOpenCardId(null);
+    setHasReachedEnd(false);
     clearDraftStorage();
     window.history.replaceState({}, '', getBaseUrl());
   };
 
   const editUrl = useMemo(() => buildEditUrl(resultsState), [resultsState]);
+  const homeUrl = useMemo(() => getBaseUrl(), []);
 
   const footerBox = (
     <footer className="relative z-10 mx-auto w-full max-w-5xl px-3 pt-2 pb-10 sm:px-5">
@@ -337,7 +363,7 @@ export function App() {
       {/* Minimal masthead — title only */}
       <header className="relative z-20 mx-auto max-w-5xl px-3 pt-4 pb-1 sm:px-5 sm:pt-5">
         <h1 className="text-2xl font-black leading-[0.95] tracking-[-0.04em] uppercase sm:text-4xl">
-          Chocolate Choices
+          Rate These Chocolates
         </h1>
       </header>
 
@@ -345,6 +371,7 @@ export function App() {
         <main className="relative z-10 pb-8">
           <FloatingStepBar
             pickedEmojis={pickedEmojis}
+            showResultsButton={hasReachedEnd}
             onResults={handleGoToResults}
           />
 
@@ -409,7 +436,10 @@ export function App() {
 
           {/* Bottom Results CTA — only shown when at least 1 emoji is picked */}
           {totalRated > 0 && (
-            <div className="mx-auto mt-7 mb-2 flex max-w-5xl justify-center px-3 sm:px-5">
+            <div
+              ref={bottomCtaRef}
+              className="mx-auto mt-7 mb-2 flex max-w-5xl justify-center px-3 sm:px-5"
+            >
               <button
                 type="button"
                 onClick={handleGoToResults}
@@ -430,7 +460,9 @@ export function App() {
             theme={theme}
             isSharedView={isSharedView}
             editUrl={editUrl}
+            homeUrl={homeUrl}
             onEditChoices={handleEditChoices}
+            onStartAgain={handleCreateOwn}
             onCreateOwn={handleCreateOwn}
           />
         </main>

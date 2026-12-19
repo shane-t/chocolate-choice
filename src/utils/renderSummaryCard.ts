@@ -165,8 +165,8 @@ export async function renderSummaryCard(
 
   // Header
   ctx.fillStyle = fg;
-  ctx.font = '900 72px "Archivo", Helvetica, Arial, sans-serif';
-  ctx.fillText('CHOCOLATE CHOICES', PAD, y + 62);
+  ctx.font = '900 60px "Archivo", Helvetica, Arial, sans-serif';
+  ctx.fillText('RATE THESE CHOCOLATES', PAD, y + 60);
 
   ctx.font = '700 22px "JetBrains Mono", monospace';
   ctx.fillText(

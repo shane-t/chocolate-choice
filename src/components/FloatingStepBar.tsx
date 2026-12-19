@@ -1,9 +1,14 @@
 interface FloatingStepBarProps {
   pickedEmojis: string[];
+  showResultsButton: boolean;
   onResults: () => void;
 }
 
-export function FloatingStepBar({ pickedEmojis, onResults }: FloatingStepBarProps) {
+export function FloatingStepBar({
+  pickedEmojis,
+  showResultsButton,
+  onResults,
+}: FloatingStepBarProps) {
   const hasAny = pickedEmojis.length > 0;
 
   return (
@@ -16,13 +21,13 @@ export function FloatingStepBar({ pickedEmojis, onResults }: FloatingStepBarProp
             color: '#0c0c0c',
           }}
         >
-          {/* Left: all emojis picked so far */}
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Left: wrapping emoji list so many picks never overflow horizontally */}
+          <div className="flex max-h-16 min-w-0 flex-1 flex-wrap items-center gap-1 overflow-y-auto py-0.5">
             {hasAny ? (
               pickedEmojis.map((emoji, idx) => (
                 <span
                   key={`${idx}-${emoji}`}
-                  className="shrink-0 text-xl leading-none sm:text-2xl"
+                  className="text-base leading-none sm:text-lg"
                   aria-hidden="true"
                 >
                   {emoji}
@@ -35,8 +40,8 @@ export function FloatingStepBar({ pickedEmojis, onResults }: FloatingStepBarProp
             )}
           </div>
 
-          {/* Right: Results button appears only once at least one emoji is picked */}
-          {hasAny && (
+          {/* Right: Results button appears in top bar only after user reaches bottom CTA */}
+          {hasAny && showResultsButton && (
             <button
               type="button"
               onClick={onResults}
