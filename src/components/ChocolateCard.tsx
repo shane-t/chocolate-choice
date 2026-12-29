@@ -5,6 +5,7 @@ interface ChocolateCardProps {
   rating: Rating | undefined;
   note: string;
   isOpen: boolean;
+  showEmojiHint: boolean;
   onToggleOpen: (chocolateId: string) => void;
   onSelectRating: (chocolateId: string, rating: Rating) => void;
   onChangeNote: (chocolateId: string, note: string) => void;
@@ -15,6 +16,7 @@ export function ChocolateCard({
   rating,
   note,
   isOpen,
+  showEmojiHint,
   onToggleOpen,
   onSelectRating,
   onChangeNote,
@@ -133,6 +135,24 @@ export function ChocolateCard({
                 aria-label={`Optional note for ${chocolate.name}`}
                 className="w-full border-[2px] border-[#0c0c0c] bg-white px-2 py-1 font-mono text-[0.72rem] font-medium text-[#0c0c0c] placeholder:text-[#666666] focus:outline-[2px] focus:outline-[#1f3bd8]"
               />
+            </div>
+          )}
+
+          {/* One-time helpful callout with upward arrow pointing to the 3 emojis */}
+          {showEmojiHint && (
+            <div
+              role="status"
+              className="relative mt-1 border-[2px] border-[#0c0c0c] bg-[#ffe500] px-2 py-1.5 text-center font-mono text-[0.68rem] font-bold leading-tight text-[#0c0c0c] shadow-[2px_2px_0_0_#0c0c0c]"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-[8px] left-1/2 h-0 w-0 -translate-x-1/2 border-x-[7px] border-b-[7px] border-x-transparent border-b-[#0c0c0c]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-[5px] left-1/2 h-0 w-0 -translate-x-1/2 border-x-[5px] border-b-[5px] border-x-transparent border-b-[#ffe500]"
+              />
+              Pick an emoji!
             </div>
           )}
         </div>

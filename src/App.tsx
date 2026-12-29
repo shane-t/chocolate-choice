@@ -22,6 +22,16 @@ import {
 const DRAFT_KEY = 'chocolate-choice-draft-v1';
 const THEME_KEY = 'chocolate-choice-theme-v1';
 const OWN_RESULT_KEY = 'chocolate-choice-own-c';
+const PICKED_ONCE_KEY = 'chocolate-choice-picked-once-v1';
+
+function loadHasPickedOnce(hasInitialRatings: boolean): boolean {
+  if (hasInitialRatings) return true;
+  try {
+    return localStorage.getItem(PICKED_ONCE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function loadDraft(): ChoicesState {
   try {
@@ -101,6 +111,15 @@ export function App() {
 
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [hasReachedEnd, setHasReachedEnd] = useState(false);
+  const [hasPickedOnce, setHasPickedOnce] = useState<boolean>(() =>
+    loadHasPickedOnce(
+      initialRoute.mode === 'edit'
+        ? Object.keys(initialRoute.state.ratings).length > 0
+        : initialRoute.mode === 'rate'
+          ? Object.keys(loadDraft().ratings).length > 0
+          : false
+    )
+  );
   const bottomCtaRef = useRef<HTMLDivElement | null>(null);
   const [pickOrder, setPickOrder] = useState<string[]>(() => {
     const src = initialRoute.mode === 'edit' ? initialRoute.state.ratings : initialRoute.mode === 'rate' ? loadDraft().ratings : {};
@@ -226,6 +245,14 @@ export function App() {
       // Set or switch emoji (keeps any existing note)
       setRatings((prev) => ({ ...prev, [id]: nextRating }));
       setPickOrder((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      if (!hasPickedOnce) {
+        setHasPickedOnce(true);
+        try {
+          localStorage.setItem(PICKED_ONCE_KEY, '1');
+        } catch {
+          // ignore
+        }
+      }
     }
   };
 
@@ -293,7 +320,13 @@ export function App() {
     setPickOrder([]);
     setOpenCardId(null);
     setHasReachedEnd(false);
+    setHasPickedOnce(false);
     clearDraftStorage();
+    try {
+      localStorage.removeItem(PICKED_ONCE_KEY);
+    } catch {
+      // ignore
+    }
     window.history.replaceState({}, '', getBaseUrl());
   };
 
@@ -423,6 +456,11 @@ export function App() {
                         rating={ratings[chocolate.id]}
                         note={notes[chocolate.id] || ''}
                         isOpen={openCardId === chocolate.id}
+                        showEmojiHint={
+                          !hasPickedOnce &&
+                          openCardId === chocolate.id &&
+                          !ratings[chocolate.id]
+                        }
                         onToggleOpen={handleToggleOpen}
                         onSelectRating={handleSelectRating}
                         onChangeNote={handleChangeNote}
